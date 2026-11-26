@@ -55,20 +55,31 @@ const rarities = [
     { label: 'SSR', name: '伝説級', stars: 10, weight: 6 },
 ];
 
-const fortunes = [
-    '大吉。いつもより少しだけ、世界があなたの味方。',
-    '中吉。急がず進めば、ちょうどいい場所に着きそう。',
-    '小吉。小さな発見が、今日の主役になる予感。',
-    '吉。人の話を聞くと、思いがけないヒントが見つかる日。',
-    '末吉。後半にじわじわ調子が出る。まずは水を一杯。',
-    '大吉。予定外の寄り道に、いい景色が待っているかも。',
-    '吉。完璧じゃなくて大丈夫。着手した時点で半分成功。',
-    '小吉。今日は「まあいいか」が幸運を連れてくる。',
-    '中吉。ひとつ片づけると、頭の中にも風が通る。',
-    '大吉。あなたの謎のひらめきが、意外と役に立つ日。',
-    '吉。いつものものを少し丁寧に扱うと気分が上向く。',
-    '末吉。休憩も立派な作戦。タイミングを逃さないで。',
-];
+const fortuneGrades = ['末吉', '末吉', '小吉', '小吉', '中吉', '中吉', '吉', '吉', '大吉', '大吉'];
+const fortunes = {
+    '末吉': [
+        '後半にじわじわ調子が出る。まずは水を一杯。',
+        '休憩も立派な作戦。タイミングを逃さないで。',
+    ],
+    '小吉': [
+        '小さな発見が、今日の主役になる予感。',
+        '今日は「まあいいか」が幸運を連れてくる。',
+    ],
+    '中吉': [
+        '急がず進めば、ちょうどいい場所に着きそう。',
+        'ひとつ片づけると、頭の中にも風が通る。',
+    ],
+    '吉': [
+        '人の話を聞くと、思いがけないヒントが見つかる日。',
+        '完璧じゃなくて大丈夫。着手した時点で半分成功。',
+        'いつものものを少し丁寧に扱うと気分が上向く。',
+    ],
+    '大吉': [
+        'いつもより少しだけ、世界があなたの味方。',
+        '予定外の寄り道に、いい景色が待っているかも。',
+        'あなたの謎のひらめきが、意外と役に立つ日。',
+    ],
+};
 
 const today = document.getElementById('today');
 const date = new Intl.DateTimeFormat('ja-JP', {
@@ -82,6 +93,11 @@ today.textContent = date;
 
 function pickRandom(list) {
     return list[Math.floor(Math.random() * list.length)];
+}
+
+function pickFortune(stars) {
+    const grade = fortuneGrades[stars - 1];
+    return `${grade}。${pickRandom(fortunes[grade])}`;
 }
 
 function pickRarity() {
@@ -183,7 +199,7 @@ button.addEventListener('click', () => {
         prizeEmoji.setAttribute('aria-label', `${prize.name}の登場演出を見る`);
         document.getElementById('prizeType').textContent = prize.type;
         document.getElementById('prizeName').textContent = prize.name;
-        document.getElementById('fortune').textContent = pickRandom(fortunes);
+        document.getElementById('fortune').textContent = pickFortune(rarity.stars);
         document.getElementById('mission').textContent = prize.mission;
 
         const badge = document.getElementById('rarityBadge');
