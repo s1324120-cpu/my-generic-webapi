@@ -59,13 +59,17 @@
         <section class="result" id="result" aria-live="polite" aria-atomic="true" hidden>
             <div class="result-heading">
                 <p class="eyebrow">TODAY'S PICK</p>
-                <span class="rarity-badge" id="rarityBadge"></span>
+                <span class="rarity-badge" id="rarityBadge">
+                    <span class="rating-stars" aria-hidden="true"><span class="rating-filled" id="ratingFilled"></span><span class="rating-empty" id="ratingEmpty"></span></span>
+                    <span id="rarityText"></span>
+                </span>
             </div>
             <div class="prize-title-row">
-                <span class="prize-emoji" id="prizeEmoji" aria-hidden="true"></span>
+                <button class="prize-emoji" id="prizeEmoji" type="button" aria-label="演出をもう一度見る"></button>
                 <div>
                     <p class="prize-type" id="prizeType"></p>
                     <h2 id="prizeName"></h2>
+                    <p class="prize-replay-hint">タップで演出をもう一度見る</p>
                 </div>
             </div>
             <div class="result-divider"><span>YOUR FORTUNE</span><i></i></div>
@@ -82,6 +86,18 @@
 
         <footer><span>NO WRONG ANSWERS, JUST WEIRD DAYS.</span><span>✳</span></footer>
     </main>
+    <div class="reveal-overlay" id="revealOverlay" role="dialog" aria-modal="true" aria-label="アイテム登場演出" aria-hidden="true" hidden>
+        <div class="reveal-stage">
+            <p class="reveal-rarity" id="revealRarity"></p>
+            <div class="reveal-stars" id="revealStars" role="img">
+                <span class="reveal-stars-filled" id="revealStarsFilled"></span><span class="reveal-stars-empty" id="revealStarsEmpty"></span>
+            </div>
+            <span class="reveal-emoji" id="revealEmoji" aria-hidden="true"></span>
+            <p class="reveal-type" id="revealType"></p>
+            <p class="reveal-name" id="revealName"></p>
+        </div>
+        <button class="reveal-close" id="revealClose" type="button" aria-label="演出を閉じる">×</button>
+    </div>
     <script src="gacha.js" defer></script>
 </body>
 </html>
