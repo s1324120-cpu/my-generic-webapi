@@ -3,42 +3,85 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>アプリ一覧</title>
-    <style>
-        body { font-family: sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #333; }
-        h1 { font-size: 1.4rem; }
-        ul { list-style: none; padding: 0; }
-        li { padding: 12px 0; border-bottom: 1px solid #eee; }
-        a { font-size: 1.1rem; text-decoration: none; color: #0366d6; }
-    </style>
+    <meta name="theme-color" content="#f6f0e8">
+    <meta name="description" content="何が出るかは運しだい。今日の運勢と、ちょっと変な行動を引いてみよう。">
+    <title>なんでも運命ガチャ</title>
+    <link rel="stylesheet" href="gacha.css">
 </head>
 <body>
-    <h1>アプリ一覧</h1>
-    <ul id="appList"></ul>
+    <main class="page-shell">
+        <header class="topbar">
+            <a class="brand" href="/" aria-label="なんでも運命ガチャ ホーム">
+                <span class="brand-mark" aria-hidden="true">◎</span>
+                <span>なんでも運命ガチャ</span>
+            </a>
+            <span class="today" id="today"></span>
+        </header>
 
-    <script>
-        // サーバーから .html ファイルの一覧を取得してリンクを表示する
-        async function loadPages() {
-            const response = await fetch('/api/pages');
-            const files = await response.json();
+        <section class="intro" aria-labelledby="page-title">
+            <p class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> YOUR DAY, BY CHANCE</p>
+            <h1 id="page-title">今日の運命、<br><span>回してみる？</span></h1>
+            <p class="intro-copy">何が出ても、今日のあなたへのメッセージ。<br>アイテムと運勢、そして謎に具体的なミッションをお届け。</p>
+        </section>
 
-            const list = document.getElementById('appList');
-            if (files.length === 0) {
-                list.innerHTML = '<li>public/ に .html ファイルがありません。</li>';
-                return;
-            }
+        <section class="machine-area" id="machineArea" aria-label="ガチャ">
+            <div class="orbit orbit-one" aria-hidden="true"></div>
+            <div class="orbit orbit-two" aria-hidden="true"></div>
+            <span class="deco deco-star" aria-hidden="true">✦</span>
+            <span class="deco deco-dot" aria-hidden="true">✳</span>
+            <div class="machine" id="machine">
+                <div class="machine-top"><span>LUCKY / RANDOM / TODAY</span><i aria-hidden="true"></i></div>
+                <div class="machine-window">
+                    <div class="capsule" id="capsule" aria-hidden="true">
+                        <span class="capsule-shine"></span>
+                        <span class="capsule-seam"></span>
+                        <span class="capsule-face">?</span>
+                    </div>
+                    <span class="window-label" id="windowLabel">なにが出るかな</span>
+                </div>
+                <div class="machine-base">
+                    <div class="dial" aria-hidden="true"><span></span></div>
+                    <div class="prize-slot" aria-hidden="true"></div>
+                </div>
+            </div>
+            <span class="ground-shadow" aria-hidden="true"></span>
+        </section>
 
-            files.forEach(name => {
-                const li = document.createElement('li');
-                const a = document.createElement('a');
-                a.href = name;
-                a.textContent = name;
-                li.appendChild(a);
-                list.appendChild(li);
-            });
-        }
+        <div class="draw-area">
+            <button class="draw-button" id="drawButton" type="button">
+                <span class="button-icon" aria-hidden="true">↻</span>
+                <span>運命をまわす</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+            </button>
+            <p class="draw-note" id="drawNote">1日何回でもどうぞ。運命は何度でも変わる。</p>
+        </div>
 
-        loadPages();
-    </script>
+        <section class="result" id="result" aria-live="polite" aria-atomic="true" hidden>
+            <div class="result-heading">
+                <p class="eyebrow">TODAY'S PICK</p>
+                <span class="rarity-badge" id="rarityBadge"></span>
+            </div>
+            <div class="prize-title-row">
+                <span class="prize-emoji" id="prizeEmoji" aria-hidden="true"></span>
+                <div>
+                    <p class="prize-type" id="prizeType"></p>
+                    <h2 id="prizeName"></h2>
+                </div>
+            </div>
+            <div class="result-divider"><span>YOUR FORTUNE</span><i></i></div>
+            <div class="fortune-line">
+                <span class="fortune-icon" aria-hidden="true">☀</span>
+                <div><p class="detail-label">今日の運勢</p><p class="fortune-text" id="fortune"></p></div>
+            </div>
+            <div class="mission-card">
+                <div class="mission-head"><span aria-hidden="true">↗</span><p class="detail-label">今日のミッション</p></div>
+                <p class="mission-text" id="mission"></p>
+            </div>
+            <p class="result-footnote">※このガチャはあなたの想像力と偶然でできています。</p>
+        </section>
+
+        <footer><span>NO WRONG ANSWERS, JUST WEIRD DAYS.</span><span>✳</span></footer>
+    </main>
+    <script src="gacha.js" defer></script>
 </body>
 </html>
