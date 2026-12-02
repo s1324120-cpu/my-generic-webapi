@@ -66,9 +66,9 @@ Visit `http://localhost:8080`
 ### Architecture
 
 ```
-Client (quiz.html) → POST /api/ → server.js → LLM → Response
-                                     ↓
-                              prompt.md (template)
+Client (quiz / gacha) → POST /api/ or /api/gacha → server.js → LLM → Response
+                                                       ↓
+                                            prompt.md / gacha-prompt.md
 ```
 
 ### Variable Substitution
@@ -122,7 +122,16 @@ Format: JSON array
 
 **Usage:** Generate IT certification practice questions
 
-### 2. Translation App (Example)
+### 2. AI-generated Gacha (Root page)
+
+**Files:**
+- `public/index.html` and `public/gacha.js` - Gacha interface
+- `gacha-prompt.md` - Defines the generated item, fortune, and mission
+
+**Usage:** The server draws the rarity, then asks the configured LLM to create the rest of the result.
+The gacha uses the same provider and API key configuration as the quiz API.
+
+### 3. Translation App (Example)
 
 **prompt.md:**
 ```markdown
@@ -143,7 +152,7 @@ Return only the translated text.
 }
 ```
 
-### 3. Code Review App (Example)
+### 4. Code Review App (Example)
 
 **prompt.md:**
 ```markdown
@@ -173,14 +182,15 @@ Provide:
 
 ```
 generic-webapi/
-├── server.js          # Generic API server (no changes needed)
-├── prompt.md          # Application-specific prompt template
+├── server.js          # Generic and gacha API server
+├── prompt.md          # Quiz prompt template
+├── gacha-prompt.md    # Gacha result prompt template
 ├── package.json       # Dependencies
 ├── .env.example       # Environment variables template
 ├── public/            # Static files
-│   ├── quiz.html     # IT quiz application
-│   ├── style.css     # Styles
-│   └── quiz.css      # Quiz-specific styles
+│   ├── index.html     # Gacha page
+│   ├── gacha.js       # Gacha interface and API request
+│   └── gacha.css      # Gacha styles
 └── README.md         # This file
 ```
 

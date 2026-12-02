@@ -28,8 +28,23 @@ try {
     process.exit(1);
 }
 
+let gachaPromptTemplate;
+try {
+    gachaPromptTemplate = fs.readFileSync('gacha-prompt.md', 'utf8');
+} catch (error) {
+    console.error('Error reading gacha-prompt.md:', error);
+    process.exit(1);
+}
+
 const OPENAI_API_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
 const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
+
+const GACHA_RARITIES = [
+    { label: 'N', name: 'ふつうの奇跡', stars: 1, weight: 48, fortuneGrades: ['凶', '末吉'] },
+    { label: 'R', name: 'ちょっとレア', stars: 3, weight: 30, fortuneGrades: ['末吉', '小吉'] },
+    { label: 'SR', name: 'かなりレア', stars: 6, weight: 16, fortuneGrades: ['小吉', '中吉', '吉'] },
+    { label: 'SSR', name: '伝説級', stars: 10, weight: 6, fortuneGrades: ['中吉', '吉', '大吉'] },
+];
 
 // public/ 内の .html 一覧を返す（index.html がこの一覧を使ってリンクを表示する）
 app.get('/api/pages', (req, res) => {
@@ -60,14 +75,8 @@ app.post('/api/', async (req, res) => {
         // prompt.md のテンプレート変数 ${key} をリクエストの値で置換する
         const finalPrompt = fillTemplate(promptTemplate, variables);
 
-        let result;
-        if (PROVIDER === 'openai') {
-            result = await callOpenAI(finalPrompt);
-        } else if (PROVIDER === 'gemini') {
-            result = await callGemini(finalPrompt);
-        } else {
-            return res.status(400).json({ error: 'Invalid provider configuration' });
-        }
+        const llmResult = await callLLM(finalPrompt);
+        const result = extractArray(llmResult);
 
         res.json({
             title: title,
@@ -81,6 +90,82 @@ app.post('/api/', async (req, res) => {
     }
 });
 
+// ガチャのレア度はサーバーで抽選し、LLMに結果の文章を生成させる
+app.post('/api/gacha', async (req, res) => {
+    try {
+        const rarity = pickGachaRarity();
+        const finalPrompt = fillTemplate(gachaPromptTemplate, {
+            rarityLabel: rarity.label,
+            rarityName: rarity.name,
+            stars: rarity.stars,
+            fortuneGrade: rarity.fortuneGrade,
+        });
+        const generated = await callLLM(finalPrompt);
+        const prize = validateGachaResult(generated);
+
+        res.json({
+            rarity: {
+                label: rarity.label,
+                name: rarity.name,
+                stars: rarity.stars,
+                fortuneGrade: rarity.fortuneGrade,
+            },
+            prize,
+        });
+    } catch (error) {
+        console.error('Gacha API Error:', error);
+        res.status(500).json({ error: 'ガチャ結果を生成できませんでした。少し待ってからもう一度お試しください。' });
+    }
+});
+
+function pickGachaRarity() {
+    const totalWeight = GACHA_RARITIES.reduce((sum, rarity) => sum + rarity.weight, 0);
+    let roll = Math.random() * totalWeight;
+    for (const rarity of GACHA_RARITIES) {
+        roll -= rarity.weight;
+        if (roll < 0) {
+            const fortuneGrade = rarity.fortuneGrades[Math.floor(Math.random() * rarity.fortuneGrades.length)];
+            return { ...rarity, fortuneGrade };
+        }
+    }
+    const rarity = GACHA_RARITIES[0];
+    const fortuneGrade = rarity.fortuneGrades[Math.floor(Math.random() * rarity.fortuneGrades.length)];
+    return { ...rarity, fortuneGrade };
+}
+
+function validateGachaResult(result) {
+    if (!result || typeof result !== 'object' || Array.isArray(result)) {
+        throw new Error('LLM returned an invalid gacha result');
+    }
+
+    const fields = ['emoji', 'type', 'name', 'fortune', 'mission'];
+    const prize = {};
+    for (const field of fields) {
+        const value = result[field];
+        if (typeof value !== 'string' || value.trim().length === 0 || value.length > 500) {
+            throw new Error(`LLM returned an invalid gacha ${field}`);
+        }
+        prize[field] = field === 'fortune'
+            ? removeFortuneGradePrefix(value)
+            : value.trim();
+        if (field === 'fortune' && !prize[field]) {
+            throw new Error('LLM returned an empty gacha fortune after removing its grade prefix');
+        }
+    }
+    return prize;
+}
+
+function removeFortuneGradePrefix(fortune) {
+    let text = fortune.trim();
+    const prefixPattern = /^(?:大吉|中吉|小吉|末吉|吉|凶)(?:[。．、,:：]\s*|\s+)/;
+    let match = prefixPattern.exec(text);
+    while (match) {
+        text = text.slice(match[0].length).trim();
+        match = prefixPattern.exec(text);
+    }
+    return text;
+}
+
 // prompt.md 内の ${key} を variables の値で安全に置換する
 function fillTemplate(template, variables) {
     return template.replace(/\$\{(\w+)\}/g, (match, key) => {
@@ -88,6 +173,12 @@ function fillTemplate(template, variables) {
             ? String(variables[key])
             : match; // 対応する値がなければそのまま残す
     });
+}
+
+async function callLLM(prompt) {
+    if (PROVIDER === 'openai') return callOpenAI(prompt);
+    if (PROVIDER === 'gemini') return callGemini(prompt);
+    throw new Error('Invalid provider configuration');
 }
 
 async function callOpenAI(prompt) {
@@ -119,7 +210,7 @@ async function callOpenAI(prompt) {
 
     const data = await response.json();
     const responseText = data.choices[0].message.content;
-    return extractArray(responseText);
+    return parseJsonResponse(responseText);
 }
 
 async function callGemini(prompt) {
@@ -154,18 +245,22 @@ async function callGemini(prompt) {
 
     const data = await response.json();
     const responseText = data.candidates[0].content.parts[0].text;
-    return extractArray(responseText);
+    return parseJsonResponse(responseText);
 }
 
-// LLM が返した JSON 文字列をパースし、最初に見つかった配列を取り出す
-function extractArray(responseText) {
-    let parsedData;
+function parseJsonResponse(responseText) {
     try {
-        parsedData = JSON.parse(responseText);
+        return JSON.parse(responseText);
     } catch (parseError) {
         throw new Error('Failed to parse LLM response: ' + parseError.message);
     }
+}
 
+// LLM が返した JSON オブジェクトから最初に見つかった配列を取り出す
+function extractArray(parsedData) {
+    if (!parsedData || typeof parsedData !== 'object' || Array.isArray(parsedData)) {
+        throw new Error('LLM response must be a JSON object.');
+    }
     const arrayData = Object.values(parsedData).find(Array.isArray);
     if (!arrayData) {
         throw new Error('No array found in the LLM response object.');
