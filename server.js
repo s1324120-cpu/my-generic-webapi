@@ -39,11 +39,13 @@ try {
 const OPENAI_API_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
 const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
+// レア度ごとの抽選後に運勢を重み付けし、全体では
+// 大吉・凶10%、吉・末吉15%、小吉・中吉25%になる設定。
 const GACHA_RARITIES = [
-    { label: 'N', name: 'ふつうの奇跡', stars: 1, weight: 48, fortuneGrades: ['凶', '末吉'] },
-    { label: 'R', name: 'ちょっとレア', stars: 3, weight: 30, fortuneGrades: ['末吉', '小吉'] },
-    { label: 'SR', name: 'かなりレア', stars: 6, weight: 16, fortuneGrades: ['小吉', '中吉', '吉'] },
-    { label: 'SSR', name: '伝説級', stars: 10, weight: 6, fortuneGrades: ['中吉', '吉', '大吉'] },
+    { label: 'N', name: 'ふつうの奇跡', stars: 1, weight: 30, fortuneGrades: [{ grade: '凶', weight: 10 }, { grade: '末吉', weight: 15 }, { grade: '小吉', weight: 5 }] },
+    { label: 'R', name: 'ちょっとレア', stars: 3, weight: 30, fortuneGrades: [{ grade: '小吉', weight: 20 }, { grade: '中吉', weight: 10 }] },
+    { label: 'SR', name: 'かなりレア', stars: 6, weight: 30, fortuneGrades: [{ grade: '中吉', weight: 15 }, { grade: '吉', weight: 15 }] },
+    { label: 'SSR', name: '伝説級', stars: 10, weight: 10, fortuneGrades: [{ grade: '大吉', weight: 10 }] },
 ];
 
 // public/ 内の .html 一覧を返す（index.html がこの一覧を使ってリンクを表示する）
@@ -168,13 +170,23 @@ function pickGachaRarity() {
     for (const rarity of GACHA_RARITIES) {
         roll -= rarity.weight;
         if (roll < 0) {
-            const fortuneGrade = rarity.fortuneGrades[Math.floor(Math.random() * rarity.fortuneGrades.length)];
+            const fortuneGrade = pickWeightedFortuneGrade(rarity.fortuneGrades);
             return { ...rarity, fortuneGrade };
         }
     }
     const rarity = GACHA_RARITIES[0];
-    const fortuneGrade = rarity.fortuneGrades[Math.floor(Math.random() * rarity.fortuneGrades.length)];
+    const fortuneGrade = pickWeightedFortuneGrade(rarity.fortuneGrades);
     return { ...rarity, fortuneGrade };
+}
+
+function pickWeightedFortuneGrade(fortuneGrades) {
+    const totalWeight = fortuneGrades.reduce((sum, outcome) => sum + outcome.weight, 0);
+    let roll = Math.random() * totalWeight;
+    for (const outcome of fortuneGrades) {
+        roll -= outcome.weight;
+        if (roll < 0) return outcome.grade;
+    }
+    return fortuneGrades[0].grade;
 }
 
 function validateGachaResult(result) {
