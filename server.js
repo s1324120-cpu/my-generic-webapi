@@ -94,14 +94,37 @@ app.post('/api/', async (req, res) => {
 app.post('/api/gacha', async (req, res) => {
     try {
         const rarity = pickGachaRarity();
-        const finalPrompt = fillTemplate(gachaPromptTemplate, {
-            rarityLabel: rarity.label,
-            rarityName: rarity.name,
-            stars: rarity.stars,
-            fortuneGrade: rarity.fortuneGrade,
-        });
-        const generated = await callLLM(finalPrompt);
-        const prize = validateGachaResult(generated);
+        const previousItem = sanitizePreviousGachaItem(req.body?.previousItem);
+        const excludedItems = previousItem ? [previousItem] : [];
+        let prize;
+
+        // LLM が直前と同じアイテムや分類を返した場合は、候補を明示して再生成する。
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+            const additionalAvoidance = excludedItems.slice(1)
+                .map(item => JSON.stringify(item))
+                .join('、');
+            const finalPrompt = fillTemplate(gachaPromptTemplate, {
+                rarityLabel: rarity.label,
+                rarityName: rarity.name,
+                stars: rarity.stars,
+                fortuneGrade: rarity.fortuneGrade,
+                previousItem: previousItem ? JSON.stringify(previousItem) : 'なし（初回）',
+                additionalAvoidance: additionalAvoidance || 'なし',
+            });
+            const generated = await callLLM(finalPrompt);
+            const candidate = validateGachaResult(generated);
+
+            if (!excludedItems.some(item => isSameGachaItem(candidate, item))) {
+                prize = candidate;
+                break;
+            }
+
+            excludedItems.push({ type: candidate.type, name: candidate.name });
+        }
+
+        if (!prize) {
+            throw new Error('LLM could not generate a different gacha item after retries');
+        }
 
         res.json({
             rarity: {
@@ -117,6 +140,27 @@ app.post('/api/gacha', async (req, res) => {
         res.status(500).json({ error: 'ガチャ結果を生成できませんでした。少し待ってからもう一度お試しください。' });
     }
 });
+
+function sanitizePreviousGachaItem(item) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const type = sanitizePreviousGachaValue(item.type);
+    const name = sanitizePreviousGachaValue(item.name);
+    return type && name ? { type, name } : null;
+}
+
+function sanitizePreviousGachaValue(value) {
+    if (typeof value !== 'string') return '';
+    return value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 100);
+}
+
+function isSameGachaItem(prize, previousItem) {
+    return normalizeGachaValue(prize.name) === normalizeGachaValue(previousItem.name)
+        || normalizeGachaValue(prize.type) === normalizeGachaValue(previousItem.type);
+}
+
+function normalizeGachaValue(value) {
+    return value.normalize('NFKC').toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+}
 
 function pickGachaRarity() {
     const totalWeight = GACHA_RARITIES.reduce((sum, rarity) => sum + rarity.weight, 0);

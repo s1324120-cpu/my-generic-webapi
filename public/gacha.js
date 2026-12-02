@@ -17,8 +17,32 @@ const drawNote = document.getElementById('drawNote');
 const revealOverlay = document.getElementById('revealOverlay');
 const revealClose = document.getElementById('revealClose');
 const prizeEmoji = document.getElementById('prizeEmoji');
+const PREVIOUS_PRIZE_KEY = 'fortuneGacha.previousPrize';
 let revealTimer;
 let revealReturnFocus;
+
+function loadPreviousPrize() {
+    try {
+        const prize = JSON.parse(window.localStorage.getItem(PREVIOUS_PRIZE_KEY));
+        if (prize && typeof prize.type === 'string' && typeof prize.name === 'string') {
+            return { type: prize.type, name: prize.name };
+        }
+    } catch (error) {
+        // Storage may be unavailable; the gacha can still run without history.
+    }
+    return null;
+}
+
+function savePreviousPrize(prize) {
+    try {
+        window.localStorage.setItem(PREVIOUS_PRIZE_KEY, JSON.stringify({
+            type: prize.type,
+            name: prize.name,
+        }));
+    } catch (error) {
+        // Storage may be unavailable; the current draw still works.
+    }
+}
 
 function setRevealContent(prize, rarity) {
     revealOverlay.dataset.rarity = rarity.label;
@@ -129,13 +153,18 @@ button.addEventListener('click', async () => {
 
     try {
         const [response] = await Promise.all([
-            fetch('/api/gacha', { method: 'POST' }),
+            fetch('/api/gacha', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ previousItem: loadPreviousPrize() }),
+            }),
             new Promise(resolve => window.setTimeout(resolve, 1550)),
         ]);
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Failed to generate gacha result');
         if (!payload.prize || !payload.rarity) throw new Error('Invalid gacha response');
 
+        savePreviousPrize(payload.prize);
         showGachaResult(payload.prize, payload.rarity);
     } catch (error) {
         console.error('Gacha request failed:', error);
